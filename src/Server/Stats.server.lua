@@ -1,5 +1,5 @@
 -- Stats.server.lua
--- Inicializa atributos e simula mudanças para validar HUD (corações, mana, stamina)
+-- Inicializa atributos para HUD (corações, mana, stamina) sem simulação automática
 
 local Players = game:GetService("Players")
 
@@ -7,7 +7,7 @@ local DEFAULTS = {
 	MaxHeartUnits = 10, -- 5 corações (2 unidades por coração)
 	HeartUnits = 10,
 	MaxMagic = 100,
-	Magic = 80,
+	Magic = 100,
 	MaxStamina = 100,
 	Stamina = 100,
 	Rupees = 12,
@@ -21,36 +21,38 @@ local function initPlayerAttributes(player)
 	end
 end
 
-Players.PlayerAdded:Connect(function(player)
-	initPlayerAttributes(player)
-
-	-- Demonstração: simular mudanças periódicas (remover em produção)
+local function startSim(player)
 	spawn(function()
+		local dir = -1
+		local t = 0
 		while player.Parent do
-			-- Rupees sobe
-			player:SetAttribute("Rupees", (player:GetAttribute("Rupees") or DEFAULTS.Rupees) + 1)
+			t = t + 0.2
+			local maxMagic = player:GetAttribute("MaxMagic") or 100
+			local magic = math.floor(maxMagic * (0.5 + 0.5 * math.sin(t/2)))
+			player:SetAttribute("Magic", magic)
 
-			-- Mana desce
-			local magic = (player:GetAttribute("Magic") or DEFAULTS.Magic) - 1
-			player:SetAttribute("Magic", math.max(0, magic))
+			local maxHU = player:GetAttribute("MaxHeartUnits") or 10
+			local hu = (player:GetAttribute("HeartUnits") or maxHU) + dir
+			if hu <= 0 then dir = 1 elseif hu >= maxHU then dir = -1 end
+			player:SetAttribute("HeartUnits", math.clamp(hu, 0, maxHU))
 
-			-- Vida desce devagar
-			local hp = (player:GetAttribute("HeartUnits") or DEFAULTS.HeartUnits) - 1
-			player:SetAttribute("HeartUnits", math.max(0, hp))
+			local maxSta = player:GetAttribute("MaxStamina") or 100
+			local sta = (player:GetAttribute("Stamina") or maxSta) - 3
+			if sta <= 0 then sta = maxSta end
+			player:SetAttribute("Stamina", math.clamp(sta, 0, maxSta))
 
-			-- Stamina oscila: gasta e regenera
-			local sta = (player:GetAttribute("Stamina") or DEFAULTS.Stamina) - 2
-			if sta <= 0 then
-				sta = 100 -- recarrega para demonstrar a barra
-			end
-			player:SetAttribute("Stamina", math.clamp(sta, 0, player:GetAttribute("MaxStamina") or DEFAULTS.MaxStamina))
-
-			wait(1)
+			wait(0.2)
 		end
 	end)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	initPlayerAttributes(player)
+	startSim(player)
 end)
 
 -- Inicializa jogadores presentes
 for _, player in ipairs(Players:GetPlayers()) do
 	initPlayerAttributes(player)
+	startSim(player)
 end

@@ -8,7 +8,7 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "HUD"
 screenGui.ResetOnSpawn = false
-screenGui.IgnoreGuiInset = true
+screenGui.IgnoreGuiInset = false
 screenGui.Parent = PlayerGui
 
 local colors = {
@@ -29,6 +29,26 @@ topLeft.BackgroundTransparency = 1
 topLeft.Size = UDim2.new(0, 280, 0, 120)
 topLeft.Position = UDim2.new(0, 20, 0, 20)
 topLeft.Parent = screenGui
+local uiPadding = Instance.new("UIPadding")
+uiPadding.PaddingTop = UDim.new(0, 4)
+uiPadding.PaddingLeft = UDim.new(0, 4)
+uiPadding.Parent = topLeft
+
+local uiScale = Instance.new("UIScale")
+uiScale.Parent = screenGui
+
+local function applyScale()
+	local camera = workspace.CurrentCamera or workspace:WaitForChild("CurrentCamera")
+	local height = camera.ViewportSize.Y
+	local scale = math.clamp(height / 1080, 0.85, 1.15)
+	uiScale.Scale = scale
+end
+
+applyScale()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(applyScale)
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyScale)
+end
 
 -- Corações (vida)
 local heartsContainer = Instance.new("Frame")
@@ -54,12 +74,23 @@ local function createHeart()
 	empty.TextColor3 = colors.emptyHeart
 	empty.TextScaled = true
 	empty.Font = Enum.Font.SourceSansBold
+	empty.TextStrokeTransparency = 0
+	empty.TextStrokeColor3 = Color3.fromRGB(40, 40, 40)
 	empty.Parent = holder
+	-- sombra discreta para efeito de "gema"
+	local shadow = empty:Clone()
+	shadow.TextColor3 = Color3.fromRGB(30, 30, 30)
+	shadow.TextTransparency = 0.4
+	shadow.Position = UDim2.new(0, 1, 0, 1)
+	shadow.ZIndex = 0
+	shadow.Parent = holder
+	empty.ZIndex = 1
 
 	local mask = Instance.new("Frame")
 	mask.Name = "FillMask"
 	mask.BackgroundTransparency = 1
 	mask.Size = UDim2.new(0, 0, 1, 0)
+	mask.ZIndex = 2
 	mask.Parent = holder
 
 	local full = Instance.new("TextLabel")
@@ -69,7 +100,30 @@ local function createHeart()
 	full.TextColor3 = colors.heart
 	full.TextScaled = true
 	full.Font = Enum.Font.SourceSansBold
+	full.TextStrokeTransparency = 0
+	full.TextStrokeColor3 = Color3.fromRGB(40, 40, 40)
+	full.ZIndex = 3
+	local fullGrad = Instance.new("UIGradient")
+	fullGrad.Color = ColorSequence.new(Color3.fromRGB(255, 120, 120), Color3.fromRGB(200, 40, 40))
+	fullGrad.Rotation = 90
+	fullGrad.Parent = full
 	full.Parent = mask
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.BackgroundTransparency = 1
+	shine.Size = UDim2.new(0, HEART_SIZE/2, 1, 0)
+	shine.Position = UDim2.new(0, -HEART_SIZE, 0, 0)
+	shine.Rotation = -25
+	shine.ZIndex = 4
+	shine.Parent = holder
+	local sg = Instance.new("UIGradient")
+	sg.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255))
+	sg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.85),
+		NumberSequenceKeypoint.new(0.5, 0.95),
+		NumberSequenceKeypoint.new(1, 1)
+	})
+	sg.Parent = shine
 
 	return holder
 end
@@ -140,6 +194,23 @@ local waterGrad = Instance.new("UIGradient")
 waterGrad.Color = ColorSequence.new(colors.magicWaterTop, colors.magicWaterBottom)
 waterGrad.Rotation = 90
 waterGrad.Parent = water
+local waterCorner = Instance.new("UICorner")
+waterCorner.CornerRadius = UDim.new(0, 24)
+waterCorner.Parent = water
+local gloss = Instance.new("Frame")
+gloss.BackgroundTransparency = 1
+gloss.Size = UDim2.new(1, 0, 1, 0)
+gloss.Parent = bubble
+local glossGrad = Instance.new("UIGradient")
+glossGrad.Color = ColorSequence.new(Color3.fromRGB(255,255,255), Color3.fromRGB(255,255,255))
+glossGrad.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.5),
+    NumberSequenceKeypoint.new(0.3, 0.7),
+    NumberSequenceKeypoint.new(0.6, 1),
+    NumberSequenceKeypoint.new(1, 1)
+})
+glossGrad.Rotation = 90
+glossGrad.Parent = gloss
 
 local function updateMP()
 	local maxMagic = LocalPlayer:GetAttribute("MaxMagic") or 0
@@ -154,13 +225,13 @@ end
 -- Stamina (barra vertical)
 local staminaFrame = Instance.new("Frame")
 staminaFrame.Name = "Stamina"
-staminaFrame.Size = UDim2.new(0, 12, 0, 60)
-staminaFrame.Position = UDim2.new(0, 60, 0, 36)
+staminaFrame.Size = UDim2.new(0, 16, 0, 70)
+staminaFrame.Position = UDim2.new(0, 60, 0, 32)
 staminaFrame.BackgroundColor3 = colors.frame
 staminaFrame.Parent = topLeft
 local staminaStroke = Instance.new("UIStroke")
 staminaStroke.Thickness = 2
-staminaStroke.Color = Color3.fromRGB(240, 200, 40)
+staminaStroke.Color = Color3.fromRGB(255, 225, 100)
 staminaStroke.Parent = staminaFrame
 
 local staminaFill = Instance.new("Frame")
@@ -193,3 +264,61 @@ LocalPlayer:GetAttributeChangedSignal("MaxStamina"):Connect(updateStamina)
 updateHearts()
 updateMP()
 updateStamina()
+local bubbleAspect = Instance.new("UIAspectRatioConstraint")
+bubbleAspect.AspectRatio = 1
+bubbleAspect.Parent = bubble
+staminaCorner = Instance.new("UICorner")
+staminaCorner.CornerRadius = UDim.new(0, 3)
+staminaCorner.Parent = staminaFrame
+staminaFillCorner = Instance.new("UICorner")
+staminaFillCorner.CornerRadius = UDim.new(0, 3)
+staminaFillCorner.Parent = staminaFill
+sfGrad = Instance.new("UIGradient")
+sfGrad.Color = ColorSequence.new(Color3.fromRGB(255, 230, 90), colors.stamina)
+sfGrad.Rotation = 90
+sfGrad.Parent = staminaFill
+
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local function pulseHearts()
+    for _, heart in ipairs(hearts) do
+        local s = heart:FindFirstChild("Shine")
+        if s then
+            s.Position = UDim2.new(0, -HEART_SIZE, 0, 0)
+            local tween = TweenService:Create(s, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {Position = UDim2.new(0, HEART_SIZE, 0, 0)})
+            tween:Play()
+        end
+    end
+end
+
+task.spawn(function()
+    while true do
+        pulseHearts()
+        task.wait(3)
+    end
+end)
+local wave = Instance.new("Frame")
+wave.Name = "WaveTop"
+wave.BackgroundTransparency = 1
+wave.Size = UDim2.new(1, 0, 0, 12)
+wave.AnchorPoint = Vector2.new(0, 1)
+wave.Position = UDim2.new(0, 0, 1, 0)
+wave.Parent = water
+local waveCorner = Instance.new("UICorner")
+waveCorner.CornerRadius = UDim.new(0, 24)
+waveCorner.Parent = wave
+local waveGrad = Instance.new("UIGradient")
+waveGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255))
+waveGrad.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.6),
+    NumberSequenceKeypoint.new(1, 1)
+})
+waveGrad.Parent = wave
+local sloshT = 0
+RunService.RenderStepped:Connect(function(dt)
+    sloshT += dt
+    if wave then
+        wave.Position = UDim2.new(0, math.floor(math.sin(sloshT * 3) * 4), 1, 0)
+    end
+end)
